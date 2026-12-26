@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Owner Dashboard - Mono Cosmetics</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: sans-serif;
+      background: #f4f4f6;
+      margin: 0;
+      padding: 0;
+      color: #111;
+    }
+    header {
+      background: #111;
+      color: #fff;
+      padding: 16px;
+      text-align: center;
+      font-weight: bold;
+      font-size: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .noti-banner {
+      display: none;
+      background: #007bff;
+      color: #fff;
+      text-align: center;
+      padding: 12px;
+      font-weight: bold;
+      font-size: 14px;
+      position: sticky;
+      top: 52px;
+      z-index: 9;
+    }
+    .container {
+      max-width: 500px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .order-card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .order-card.confirmed { border-left: 5px solid #28a745; }
+    .order-card.cancelled { border-left: 5px solid #dc3545; opacity: 0.7; }
+    .order-card.pending { border-left: 5px solid #ffc107; }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: bold;
+      color: #fff;
+      margin-bottom: 8px;
+    }
+    .badge.pending { background: #e0a800; }
+    .badge.confirmed { background: #28a745; }
+    .badge.cancelled { background: #dc3545; }
+    .slip-img {
+      width: 100%;
+      max-height: 240px;
+      object-fit: contain;
+      background: #f0f0f0;
+      border-radius: 8px;
+      margin: 10px 0;
+      border: 1px solid #ddd;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .btn {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+      font-weight: bold;
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-confirm { background: #28a745; }
+    .btn-cancel { background: #dc3545; }
+    .empty {
+      text-align: center;
+      color: #777;
+      margin-top: 40px;
+    }
+  </style>
+</head>
+<body>
+
+<header>📦 ဆိုင်ရှင် အော်ဒါစီမံခန့်ခွဲမှု (Admin)</header>
+<div class="noti-banner" id="notiBanner">🔔 အော်ဒါအသစ် ဝင်လာပါပြီ!</div>
+
+<div class="container" id="ordersList">
+  <p class="empty">Loading...</p>
+</div>
+
+<script>
+  // ဒီနေရာမှာ မင်းရဲ့ Supabase Project URL နဲ့ Publishable Key ကို အစားထိုးထည့်ပါ
+  const SUPABASE_URL = "https://spmovnmlnhagvvxiyzrq.supabase.co/rest/v1/";
+  const SUPABASE_KEY = "sb_publishable_uXqKWE17Uv00RFDzN4_pZA_Y0qREqiS";
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  async function loadOrders() {
+    const list = document.getElementById("ordersList");
+    const { data, error } = await sb
+      .from("orders")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      list.innerHTML = `<p class="empty">Error: ${error.message}</p>`;
+      return;
+    }
+    if (!data || data.length === 0) {
+      list.innerHTML = `<p class="empty">အော်ဒါမရှိသေးပါဘူး။</p>`;
+      return;
+    }
+
+    list.innerHTML = data.map(o => `
+      <div class="order-card ${o.status}">
+        <span class="badge ${o.status}">${o.status.toUpperCase()}</span>
+        <div><strong>ပစ္စည်း:</strong> ${o.product_name}</div>
+        <div><strong>အမည်:</strong> ${o.customer_name}</div>
+        <div><strong>ဖုန်း:</strong> ${o.phone}</div>
+        <div><strong>လိပ်စာ:</strong> ${o.address}</div>
+        <a href="${o.slip_url}" target="_blank">
+          <img src="${o.slip_url}" class="slip-img" alt="ငွေလွှဲပြေစာ" />
+        </a>
+        ${o.status === 'pending' ? `
+          <div class="actions">
+            <button class="btn btn-confirm" onclick="updateStatus('${o.id}', 'confirmed')">✅ Confirm</button>
+            <button class="btn btn-cancel" onclick="updateStatus('${o.id}', 'cancelled')">❌ Cancel</button>
+          </div>
+        ` : ''}
+      </div>
+    `).join("");
+  }
+
+  async function updateStatus(id, status) {
+    const { error } = await sb.from("orders").update({ status }).eq("id", id);
+    if (error) {
+      alert("ပြင်ဆင်၍ မရပါ: " + error.message);
+      return;
+    }
+    loadOrders();
+  }
+
+  // အော်ဒါအသစ်ဝင်တာနဲ့ Real-time Noti ပြမယ်
+  sb.channel("orders-channel")
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "orders" }, () => {
+      const banner = document.getElementById("notiBanner");
+      banner.style.display = "block";
+      setTimeout(() => banner.style.display = "none", 6000);
+      loadOrders();
+    })
+    .subscribe();
+
+  loadOrders();
+</script>
+
+</body>
+</html>
