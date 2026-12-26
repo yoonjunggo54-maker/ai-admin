@@ -365,20 +365,54 @@
     reader.readAsDataURL(file);
   }
 
-  function submitOrder() {
+   const SUPABASE_URL = "YOUR_SUPABASE_URL";
+  const SUPABASE_KEY = "YOUR_SUPABASE_ANON_KEY";
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  async function submitOrder() {
+    const product = document.getElementById("orderProduct").value;
     const name = document.getElementById("orderName").value.trim();
     const phone = document.getElementById("orderPhone").value.trim();
     const address = document.getElementById("orderAddress").value.trim();
-    const slip = document.getElementById("orderSlip").files[0];
+    const slipFile = document.getElementById("orderSlip").files[0];
 
-    if (!name || !phone || !address || !slip) {
+    if (!name || !phone || !address || !slipFile) {
       alert("အချက်အလက်အားလုံးနဲ့ ငွေလွှဲပြေစာ (Slip) ပုံကို ပြည့်စုံအောင် ဖြည့်ပေးပါနော်။");
       return;
     }
 
-    alert("အော်ဒါတင်ပြီးပါပြီ! ဆိုင်ရှင်ဘက်မှ ငွေလွှဲပြေစာကို စစ်ဆေးပြီး အတည်ပြုပေးပါမယ်ရှင်။");
-    closeModal("orderModal");
-  }
+    const btn = event.target;
+    btn.disabled = true;
+    btn.innerText = "ပို့နေပါသည်...";
+
+    try {
+      // 1. Slip ပုံကို Storage ထဲ တင်မယ်
+      const fileName = Date.now() + "_" + slipFile.name.replace(/\s/g, "_");
+      const { error: uploadError } = await sb.storage.from("slips").upload(fileName, slipFile);
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = sb.storage.from("slips").getPublicUrl(fileName);
+
+      // 2. အော်ဒါအချက်အလက်ကို Database ထဲ ထည့်မယ်
+      const { error: dbError } = await sb.from("orders").insert([{
+        product_name: product,
+        customer_name: name,
+        phone: phone,
+        address: address,
+        slip_url: urlData.publicUrl,
+        status: "pending"
+      }]);
+      if (dbError) throw dbError;
+
+      alert("အော်ဒါတင်ပြီးပါပြီ! ဆိုင်ရှင်ဘက်မှ ငွေလွှဲပြေစာကို စစ်ဆေးပြီး အတည်ပြုပေးပါမယ်ရှင်။");
+      closeModal("orderModal");
+    } catch (err) {
+      alert("အမှားအယွင်းရှိပါသည်: " + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerText = "အော်ဒါအတည်ပြုမယ်";
+    }
+  } 
 </script>
 
 </body>
