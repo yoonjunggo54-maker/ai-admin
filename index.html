@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mono Cosmetics</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: sans-serif;
+      background: #f4f4f6;
+      margin: 0;
+      padding: 0;
+      color: #111;
+    }
+    header {
+      background: #111;
+      color: #fff;
+      padding: 16px 20px;
+      text-align: center;
+      font-size: 18px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 16px;
+      padding-bottom: 90px;
+    }
+    .product-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+      display: flex;
+      flex-direction: column;
+    }
+    .card img {
+      width: 100%;
+      height: 150px;
+      object-fit: cover;
+      background: #e5e5e5;
+    }
+    .card-body {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+    .card-price {
+      font-size: 13px;
+      color: #555;
+      margin-bottom: 10px;
+    }
+    .btn-order {
+      margin-top: auto;
+      background: #111;
+      color: #fff;
+      border: none;
+      padding: 9px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .btn-order.out {
+      background: #ccc;
+      color: #666;
+      cursor: not-allowed;
+    }
+
+    /* Floating Action Buttons */
+    .fab-group {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 20;
+    }
+    .fab {
+      background: #111;
+      color: #fff;
+      border: none;
+      padding: 12px 18px;
+      border-radius: 25px;
+      font-size: 13px;
+      font-weight: bold;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      cursor: pointer;
+    }
+
+    /* Modals */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 100;
+      justify-content: center;
+      align-items: flex-end;
+    }
+    .modal.active { display: flex; }
+    .modal-sheet {
+      width: 100%;
+      max-width: 480px;
+      background: #fff;
+      border-radius: 20px 20px 0 0;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 14px 18px;
+      background: #111;
+      color: #fff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: bold;
+    }
+    .close-btn {
+      background: none;
+      border: none;
+      color: #fff;
+      font-size: 20px;
+      cursor: pointer;
+    }
+
+    /* Chat */
+    .chat-box {
+      padding: 16px;
+      overflow-y: auto;
+      height: 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #f9f9fb;
+    }
+    .msg {
+      max-width: 82%;
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+    .msg.user { background: #111; color: #fff; align-self: flex-end; }
+    .msg.ai { background: #e8e8ec; color: #111; align-self: flex-start; }
+    .chat-input-bar {
+      display: flex;
+      padding: 10px;
+      gap: 8px;
+      border-top: 1px solid #eee;
+    }
+    .chat-input-bar input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid #ccc;
+      border-radius: 20px;
+      outline: none;
+    }
+    .chat-input-bar button {
+      background: #111;
+      color: #fff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 20px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    /* Order Form */
+    .form-body {
+      padding: 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .form-body label { font-size: 13px; font-weight: bold; }
+    .form-body input, .form-body textarea, .form-body select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .slip-preview {
+      max-width: 100%;
+      max-height: 160px;
+      border-radius: 8px;
+      display: none;
+      border: 1px solid #ddd;
+    }
+  </style>
+</head>
+<body>
+
+<header>MONO COSMETICS</header>
+
+<div class="container">
+  <div class="product-grid" id="productGrid"></div>
+</div>
+
+<div class="fab-group">
+  <button class="fab" onclick="openChat('မင်္ဂလာပါ')">💬 AI Admin မေးမယ်</button>
+  <button class="fab" style="background:#007bff;" onclick="openOrderModal()">🛍️ အော်ဒါတင်မယ်</button>
+</div>
+
+<!-- AI Chat Modal -->
+<div class="modal" id="chatModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <span>AI Admin</span>
+      <button class="close-btn" onclick="closeModal('chatModal')">×</button>
+    </div>
+    <div class="chat-box" id="chatBox">
+      <div class="msg ai">မင်္ဂလာပါရှင်! Mono Cosmetics မှ ကြိုဆိုပါတယ်။ ဘာပစ္စည်းလေးများ စုံစမ်းချင်ပါသလဲရှင်?</div>
+    </div>
+    <div style="padding: 8px 12px; background:#fff; border-top:1px solid #eee; text-align:right;">
+      <button onclick="switchToOrder()" style="background:#007bff; color:#fff; border:none; padding:6px 12px; border-radius:14px; font-size:12px; font-weight:bold; cursor:pointer;">အော်ဒါတင်မယ် →</button>
+    </div>
+    <div class="chat-input-bar">
+      <input type="text" id="userInput" placeholder="စာရိုက်မေးပါ..." />
+      <button onclick="sendMessage()">ပို့</button>
+    </div>
+  </div>
+</div>
+
+<!-- Order & Slip Upload Modal -->
+<div class="modal" id="orderModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <span>အော်ဒါတင်ရန် (ငွေလွှဲပြေစာပါထည့်ရန်)</span>
+      <button class="close-btn" onclick="closeModal('orderModal')">×</button>
+    </div>
+    <div class="form-body">
+      <div>
+        <label>မှာယူမည့် ပစ္စည်း</label>
+        <select id="orderProduct"></select>
+      </div>
+      <div>
+        <label>အမည်</label>
+        <input type="text" id="orderName" placeholder="ဥပမာ - မေသူ" />
+      </div>
+      <div>
+        <label>ဖုန်းနံပါတ်</label>
+        <input type="tel" id="orderPhone" placeholder="09xxxxxxxxx" />
+      </div>
+      <div>
+        <label>ပို့ဆောင်ရမည့် လိပ်စာ</label>
+        <textarea id="orderAddress" rows="2" placeholder="မြို့နယ်၊ လမ်း၊ အိမ်အမှတ်"></textarea>
+      </div>
+      <div>
+        <label>ငွေလွှဲပြေစာ (Slip) ပုံတင်ရန်</label>
+        <input type="file" id="orderSlip" accept="image/*" onchange="previewSlip(event)" />
+        <img id="slipPreview" class="slip-preview" />
+      </div>
+      <button class="btn-order" style="background:#007bff; padding:12px; font-size:14px;" onclick="submitOrder()">အော်ဒါအတည်ပြုမယ်</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const WORKER_URL = "https://frosty-lake-8a9e.yoonjunggo54.workers.dev/";
+
+  const products = [
+    { name: "Glass Skin Glow Serum", price: "25,000 ကျပ်", inStock: true, img: "https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=400" },
+    { name: "Matte Velvet Lip Tint", price: "12,000 ကျပ်", inStock: true, img: "https://images.unsplash.com/photo-1586495777744-4413f21062fa?w=400" },
+    { name: "UV Shield Sunscreen", price: "18,000 ကျပ်", inStock: false, img: "https://images.unsplash.com/photo-1556228578-8c89e6adf883?w=400" }
+  ];
+
+  // Show products on page
+  const grid = document.getElementById("productGrid");
+  const select = document.getElementById("orderProduct");
+  products.forEach(p => {
+    grid.innerHTML += `
+      <div class="card">
+        <img src="${p.img}" alt="${p.name}" />
+        <div class="card-body">
+          <div class="card-title">${p.name}</div>
+          <div class="card-price">${p.price}</div>
+          ${p.inStock
+            ? `<button class="btn-order" onclick="openChat('${p.name} အကြောင်းလေး မေးချင်ပါတယ်')">မှာယူမယ် / မေးမယ်</button>`
+            : `<button class="btn-order out" disabled>ပစ္စည်းပြတ်နေပါသည်</button>`}
+        </div>
+      </div>`;
+    if (p.inStock) {
+      select.innerHTML += `<option value="${p.name}">${p.name} - ${p.price}</option>`;
+    }
+  });
+
+  function openChat(prefill) {
+    document.getElementById("chatModal").classList.add("active");
+    if (prefill && prefill !== "မင်္ဂလာပါ") {
+      document.getElementById("userInput").value = prefill;
+    }
+  }
+  function openOrderModal() {
+    document.getElementById("orderModal").classList.add("active");
+  }
+  function switchToOrder() {
+    closeModal("chatModal");
+    openOrderModal();
+  }
+  function closeModal(id) {
+    document.getElementById(id).classList.remove("active");
+  }
+
+  async function sendMessage() {
+    const input = document.getElementById("userInput");
+    const chatBox = document.getElementById("chatBox");
+    const text = input.value.trim();
+    if (!text) return;
+
+    chatBox.innerHTML += `<div class="msg user">${text}</div>`;
+    input.value = "";
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    const loadingId = "loading-" + Date.now();
+    chatBox.innerHTML += `<div class="msg ai" id="${loadingId}">...</div>`;
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    try {
+      const res = await fetch(WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text })
+      });
+      const data = await res.json();
+      document.getElementById(loadingId).innerText = data.reply || "တောင်းပန်ပါတယ်၊ ပြန်မေးပေးပါနော်။";
+    } catch {
+      document.getElementById(loadingId).innerText = "ချိတ်ဆက်မှု အဆင်မပြေပါဘူး။";
+    }
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  function previewSlip(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      const img = document.getElementById("slipPreview");
+      img.src = ev.target.result;
+      img.style.display = "block";
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function submitOrder() {
+    const name = document.getElementById("orderName").value.trim();
+    const phone = document.getElementById("orderPhone").value.trim();
+    const address = document.getElementById("orderAddress").value.trim();
+    const slip = document.getElementById("orderSlip").files[0];
+
+    if (!name || !phone || !address || !slip) {
+      alert("အချက်အလက်အားလုံးနဲ့ ငွေလွှဲပြေစာ (Slip) ပုံကို ပြည့်စုံအောင် ဖြည့်ပေးပါနော်။");
+      return;
+    }
+
+    alert("အော်ဒါတင်ပြီးပါပြီ! ဆိုင်ရှင်ဘက်မှ ငွေလွှဲပြေစာကို စစ်ဆေးပြီး အတည်ပြုပေးပါမယ်ရှင်။");
+    closeModal("orderModal");
+  }
+</script>
+
+</body>
+</html>
